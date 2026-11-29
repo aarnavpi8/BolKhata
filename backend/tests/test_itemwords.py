@@ -46,3 +46,27 @@ def test_the_pick_is_remembered(client):
 def test_word_list_basics():
     assert "साखर" in synonyms("cheeni") and "ખાંડ" in synonyms("sugar")
     assert "dal" in expanded_names(["Toor dal"])  # the general word comes through "dal"
+
+
+@pytest.mark.parametrize("spoken", ["मैंने, शर्मा जी ने ₹500, आप प्यू।", "Sharma ji ne 500 यू पी आई से दिए", "શર્મા જી એ 500 યુપીઆઈ થી આપ્યા"])
+def test_upi_as_dictation_apps_spell_it(client, spoken):
+    assert card(client, spoken)["mode"] == "upi"
+
+
+@pytest.mark.parametrize(
+    "spoken, kind, item, mode",
+    [
+        ("Ramesh 2 kilo চিনি বিক্রি 90 নগদ", "sale", "Cheeni", "cash"),  # Bengali
+        ("2 kilo சர்க்கரை விற்றேன் 90 ரொக்கம்", "sale", "Cheeni", "cash"),  # Tamil
+        ("2 kilo చక్కెర అమ్మాను 90 యూపీఐ", "sale", "Cheeni", "upi"),  # Telugu
+        ("2 kilo ಸಕ್ಕರೆ ಮಾರಿದೆ 90 ನಗದು", "sale", "Cheeni", "cash"),  # Kannada
+        ("2 kilo പഞ്ചസാര വിറ്റു 90", "sale", "Cheeni", "cash"),  # Malayalam
+        ("2 kilo ਖੰਡ ਵੇਚਿਆ 90 ਨਕਦ", "sale", "Cheeni", "cash"),  # Punjabi
+        ("2 kilo ଚିନି ବିକ୍ରି 90", "sale", "Cheeni", "cash"),  # Odia
+        ("2 kilo چینی بیچا 90 نقد", "sale", "Cheeni", "cash"),  # Urdu
+    ],
+)
+def test_entries_in_more_languages(client, spoken, kind, item, mode):
+    e = card(client, spoken)
+    assert e["type"] == kind and e["mode"] == mode
+    assert e["items"] and e["items"][0]["name"].startswith(item)

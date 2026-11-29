@@ -5,6 +5,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { useHandsFree } from "@/hooks/useHandsFree";
 import { postJSON, useApi } from "@/lib/api";
 import { readAloud } from "@/lib/speak";
+import { useWisprActive } from "@/lib/micPref";
 import { formatINR, formatNumber } from "@/lib/format";
 import { greetingKey, LANGS, speechCode } from "@/lib/i18n";
 import type { Accounts, Command, EntryOut, ExtractedEntry, Item, PartyBalance, ShopSummary, Summary } from "@/lib/types";
@@ -211,9 +212,11 @@ export function Dashboard() {
   };
 
   // Hands-free: say "BolKhata …" instead of pressing the mic. Pauses while anything is open.
+  const wisprActive = useWisprActive();
   const handsFree = useHandsFree({
     lang: speechCode(lang),
-    paused: !!card || bubbleOpen || !!voiceSheet || !!openParty || !!undoAsk || picking || touring,
+    // ...and while the speak box is in use for Wispr Flow (its bubble needs the mic).
+    paused: !!card || bubbleOpen || !!voiceSheet || !!openParty || !!undoAsk || picking || touring || wisprActive,
     onHeard: (text) => void understand(text),
     onIdleOff: () => setToast(t("handsFreeOff")),
   });

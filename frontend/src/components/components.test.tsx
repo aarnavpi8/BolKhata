@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -65,6 +65,66 @@ describe("CaptureCard", () => {
     expect(aage).toBeEnabled();
     await user.click(aage);
     expect(onSubmit).toHaveBeenCalledWith("Bijli bill 850 bhara");
+  });
+
+  it("Wispr Flow's bubble drops a sentence in: the card opens by itself after a pause", async () => {
+    vi.useFakeTimers();
+    const onSubmit = vi.fn();
+    render(<CaptureCard onSubmit={onSubmit} />);
+    // An accessibility service sets the whole text at once (no key presses).
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Ramesh ko do kilo cheeni udhaar" } });
+    expect(onSubmit).not.toHaveBeenCalled(); // waits in case more words are coming
+    act(() => vi.advanceTimersByTime(1600));
+    expect(onSubmit).toHaveBeenCalledWith("Ramesh ko do kilo cheeni udhaar");
+    vi.useRealTimers();
+  });
+
+  it("typing letter by letter never submits by itself", async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(<CaptureCard onSubmit={onSubmit} />);
+    await user.type(screen.getByRole("textbox"), "Bijli bill 850 bhara");
+    await new Promise((r) => setTimeout(r, 1700));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("Wispr mode: the mic hands over to the Wispr Flow bubble instead of the phone's recognizer", async () => {
+    const start = vi.fn();
+    class Rec { lang = ""; interimResults = false; continuous = false; onresult = null; onend = null; onerror = null; start = start; stop() {} }
+    vi.stubGlobal("SpeechRecognition", Rec);
+    localStorage.removeItem("galla.mic");
+    const user = userEvent.setup();
+    render(<CaptureCard onSubmit={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "Wispr" }));
+    expect(localStorage.getItem("galla.mic")).toBe("wispr");
+    // The phone's own mic button is hidden: Wispr's bubble is the mic, and the box says how.
+    expect(screen.queryByRole("button", { name: "Dabake boliye" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "Yahan dabaiye, phir Wispr bubble se boliye");
+    expect(start).not.toHaveBeenCalled();
+    localStorage.removeItem("galla.mic");
+    vi.unstubAllGlobals();
+  });
+
+  it("while Wispr uses the speak box, hands-free is told to step aside", async () => {
+    const { useWisprActive } = await import("@/lib/micPref");
+    localStorage.setItem("galla.mic", "wispr");
+    const seen: boolean[] = [];
+    function Probe() {
+      seen.push(useWisprActive());
+      return null;
+    }
+    const user = userEvent.setup();
+    render(
+      <>
+        <CaptureCard onSubmit={() => {}} />
+        <Probe />
+      </>,
+    );
+    await user.click(screen.getByRole("textbox")); // tapped to use Wispr's bubble
+    expect(seen.at(-1)).toBe(true);
+    await user.tab(); // left the box
+    expect(seen.at(-1)).toBe(false);
+    localStorage.removeItem("galla.mic");
   });
 
   it("submits on Enter", async () => {

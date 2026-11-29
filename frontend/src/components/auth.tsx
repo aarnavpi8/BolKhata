@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState, useRef } from "react";
 
-import { getJSON } from "@/lib/api";
+import { getJSON, nextRetry, RETRY_FIRST_MS } from "@/lib/api";
 import { setTokenSource } from "@/lib/identity";
 import type { AppConfig } from "@/lib/types";
 
@@ -26,6 +26,10 @@ interface AuthState {
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   continueAsGuest: () => void;
+  /** The server couldn't be reached at start: seconds until the next try (null when connected). */
+  retryIn: number | null;
+  /** Try reaching the server now instead of waiting. */
+  retryNow: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -47,12 +51,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<AuthState["error"]>(null);
   const [loginCount, setLoginCount] = useState(0);
 
+  // Reaching the server at start. If it fails (Wi-Fi off, laptop asleep, server restarting) we
+  // don't fall back to "no login" (that opened a guest shop instead of the Google shop); we keep
+  // trying on a growing interval (2 s … 15 s) and show a "trying again" screen meanwhile.
+  const [retryIn, setRetryIn] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const retryNow = useCallback(() => setAttempt((n) => n + 1), []);
+  const nextDelay = useRef(RETRY_FIRST_MS);
+
   useEffect(() => {
     let unsub: (() => void) | undefined;
     let live = true;
+    let timer = 0;
+    let countdown = 0;
     getJSON<AppConfig>("/api/config")
       .then(async (cfg) => {
         if (!live) return;
+        setRetryIn(null);
+        nextDelay.current = RETRY_FIRST_MS;
         setConfig(cfg);
         if (!cfg.firebase) {
           // No keys: no login at all, the app just opens.
@@ -75,14 +91,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       })
       .catch(() => {
-        // Backend down: let the app open; its own screens show the error.
-        if (live) setStatus("disabled");
+        if (!live) return;
+        const wait = nextDelay.current;
+        nextDelay.current = nextRetry(wait);
+        const until = Date.now() + wait;
+        setRetryIn(Math.ceil(wait / 1000));
+        countdown = window.setInterval(() => setRetryIn(Math.max(0, Math.ceil((until - Date.now()) / 1000))), 1000);
+        timer = window.setTimeout(() => setAttempt((n) => n + 1), wait);
       });
     return () => {
       live = false;
+      window.clearTimeout(timer);
+      window.clearInterval(countdown);
       unsub?.();
     };
-  }, []);
+  }, [attempt]);
 
   const signIn = useCallback(async () => {
     if (!config?.firebase) return;
@@ -123,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ status, user, config, error, loginCount, signIn, signOut, continueAsGuest }}>
+    <AuthContext.Provider value={{ status, user, config, error, loginCount, signIn, signOut, continueAsGuest, retryIn, retryNow }}>
       {children}
     </AuthContext.Provider>
   );

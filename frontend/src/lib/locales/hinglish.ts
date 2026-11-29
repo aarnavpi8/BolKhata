@@ -52,6 +52,25 @@ export const hinglish: Locale = {
   micFailed: "Mic nahi chala",
   transcribing: "Likh raha hoon…",
   wisprFailed: "Awaaz ko text nahi bana paye. Phir se boliye ya likhiye.",
+
+  wisprTapBubble: "Wispr bubble dabaiye aur boliye",
+
+
+  wisprTapBox: "Pehle yahan dabaiye",
+
+
+
+  wisprPlaceholder: "Yahan dabaiye, phir Wispr bubble se boliye",
+
+
+
+
+  serverRetry: "Dukaan ka server nahi mil raha. {s} second mein phir koshish…",
+
+
+
+
+  tryNow: "Abhi try karo",
   wisprOn: "Wispr Flow awaaz",
   ex1: "Sharma ji ne 500 UPI se diye",
   ex2: "Ramesh ko 2 kilo cheeni udhaar, 15 tareekh tak",

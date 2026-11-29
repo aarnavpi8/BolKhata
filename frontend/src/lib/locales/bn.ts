@@ -53,6 +53,25 @@ export const bn: Locale = {
   micFailed: "মাইক চলেনি",
   transcribing: "লিখছি…",
   wisprFailed: "কথা লেখায় রূপান্তর করা যায়নি। আবার বলুন বা লিখুন।",
+
+  wisprTapBubble: "Wispr বাবলে চাপ দিয়ে বলুন",
+
+
+  wisprTapBox: "আগে এখানে চাপুন",
+
+
+
+  wisprPlaceholder: "এখানে চাপুন, তারপর Wispr বাবল দিয়ে বলুন",
+
+
+
+
+  serverRetry: "দোকানের সার্ভার পাওয়া যাচ্ছে না। {s} সেকেন্ডে আবার চেষ্টা…",
+
+
+
+
+  tryNow: "এখনই চেষ্টা করুন",
   wisprOn: "Wispr Flow কণ্ঠ",
   ex1: "শর্মা জি 500 UPI তে দিলেন",
   ex2: "রমেশকে 2 কেজি চিনি ধার, 15 তারিখ পর্যন্ত",

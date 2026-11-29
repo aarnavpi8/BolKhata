@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useSpeech } from "@/hooks/useSpeech";
+import { setMicPref, setWisprActive, useMicPref } from "@/lib/micPref";
 
 import { LANGS as APP_LANGS } from "@/lib/i18n";
 import type { Command, Item, PartyBalance } from "@/lib/types";
@@ -13,14 +14,29 @@ import { useAppConfig } from "./auth";
 import { VoiceSuggestions } from "./VoiceSuggestions";
 import { HelpTip } from "./HelpTip";
 
+// Dictation apps (Wispr Flow's bubble on Android) insert a phrase at once: at least this many
+// characters in one change, then this long without more changes, and the card opens by itself.
+export const DICTATION_MIN_CHARS = 8;
+export const DICTATION_SETTLE_MS = 1500;
+
 // Example sentences come from the chosen language (ex1..ex4).
 export const EXAMPLE_KEYS = ["ex1", "ex2", "ex3", "ex4"] as const;
 
+// Mic languages: every app language plus Urdu (all dictated by phone speech and Wispr Flow).
+// The row scrolls sideways on small phones.
 const LANGS = [
   { code: "hi-IN", label: "हिं" },
   { code: "en-IN", label: "EN" },
   { code: "mr-IN", label: "मरा" },
   { code: "gu-IN", label: "ગુ" },
+  { code: "pa-IN", label: "ਪੰ" },
+  { code: "bn-IN", label: "বাং" },
+  { code: "or-IN", label: "ଓଡ଼ି" },
+  { code: "ta-IN", label: "த" },
+  { code: "te-IN", label: "తె" },
+  { code: "kn-IN", label: "ಕ" },
+  { code: "ml-IN", label: "മ" },
+  { code: "ur-IN", label: "اُر" },
 ];
 
 /**
@@ -53,6 +69,14 @@ export function CaptureCard({
   const typing = useRef<number | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const speech = useSpeech(setText, lang, !!config?.wispr_configured);
+  // "Wispr" mic mode: our mic button hands over to the Wispr Flow app's bubble (lib/micPref.ts).
+  const micPref = useMicPref();
+  // Wispr mode: other apps can't open Wispr's bubble (Android shows it only after the shopkeeper
+  // taps a text box), so a mic press just brings the speak box into view; the box itself says
+  // "Tap here, then use the Wispr bubble".
+  const askWispr = () => {
+    area.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  };
 
   // When the mic stops (and Wispr has finished writing), open the entry card by itself.
   const busy = speech.listening || speech.transcribing;
@@ -73,12 +97,17 @@ export function CaptureCard({
   // Start from the current count so a fresh card (after an entry is saved) doesn't start by itself.
   const handledPresses = useRef(micPresses);
   const latestSpeech = useRef(speech);
+  const latestPref = useRef(micPref);
+  const latestAsk = useRef(askWispr);
   useEffect(() => {
     latestSpeech.current = speech;
+    latestPref.current = micPref;
+    latestAsk.current = askWispr;
   });
   useEffect(() => {
     if (micPresses === handledPresses.current) return;
     handledPresses.current = micPresses;
+    if (latestPref.current === "wispr") return latestAsk.current();
     const mic = latestSpeech.current;
     if (!mic.supported || mic.transcribing) return;
     if (mic.listening) mic.stop();
@@ -86,7 +115,9 @@ export function CaptureCard({
   }, [micPresses]);
 
   useEffect(() => {
-    if (listenOnOpen && latestSpeech.current.supported) latestSpeech.current.start();
+    if (!listenOnOpen) return;
+    if (latestPref.current === "wispr") latestAsk.current();
+    else if (latestSpeech.current.supported) latestSpeech.current.start();
   }, [listenOnOpen]);
 
   // Tapping an example "types" it in, so it feels like dictation.
@@ -110,6 +141,32 @@ export function CaptureCard({
     if (t) onSubmit(t);
   };
 
+  // Wispr Flow on the phone (its floating bubble) and other dictation apps drop a whole phrase
+  // into the box at once. When that happens, wait for them to finish, then understand it by
+  // itself, as if the mic had been used. Letter-by-letter typing never auto-submits.
+  const dictated = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (dictated.current) window.clearTimeout(dictated.current);
+      setWisprActive(false);
+    },
+    [],
+  );
+  const onType = (next: string) => {
+    const added = next.length - text.length;
+    setText(next);
+    if (dictated.current) window.clearTimeout(dictated.current);
+    dictated.current = null;
+    if (added >= DICTATION_MIN_CHARS && /\s/.test(next.trim()) && !busy) {
+      dictated.current = window.setTimeout(() => {
+        dictated.current = null;
+        const t = latest.current.text.trim();
+        setWisprActive(false);
+        if (t) latest.current.onSubmit(t);
+      }, DICTATION_SETTLE_MS);
+    }
+  };
+
   return (
     <Spotlight
       as="section"
@@ -123,20 +180,37 @@ export function CaptureCard({
           </label>
           <HelpTip title="speakOrType" body="helpCapture" />
         </span>
-        <div className="flex shrink-0 rounded-full bg-surface-2 p-0.5 text-xs font-semibold" aria-label="Bhasha">
+        <div className="flex min-w-0 max-w-full items-center gap-1.5">
+        <div className="no-scrollbar flex min-w-0 overflow-x-auto rounded-full bg-surface-2 p-0.5 text-xs font-semibold" aria-label="Bhasha">
           {LANGS.map((l) => (
             <button
               key={l.code}
               type="button"
               aria-pressed={lang === l.code}
               onClick={() => setLang(l.code)}
-              className={`min-h-8 min-w-8 rounded-full px-2 py-1 transition ${
+              className={`min-h-8 min-w-8 shrink-0 rounded-full px-2 py-1 transition ${
                 lang === l.code ? "bg-brand-600 text-white" : "text-muted hover:text-ink-900"
               }`}
             >
               {l.label}
             </button>
           ))}
+        </div>
+          {/* Wispr Flow app on the phone: our mic hands over to its bubble. Kept outside the
+              scrolling language row so it's always visible. */}
+          <button
+            type="button"
+            aria-pressed={micPref === "wispr"}
+            onClick={() => {
+              setMicPref(micPref === "wispr" ? "phone" : "wispr");
+              if (speech.listening) speech.stop();
+            }}
+            className={`min-h-8 shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
+              micPref === "wispr" ? "bg-brand-600 text-white" : "bg-surface-2 text-muted hover:text-ink-900"
+            }`}
+          >
+            Wispr
+          </button>
         </div>
       </div>
 
@@ -145,7 +219,10 @@ export function CaptureCard({
           ref={area}
           id="capture"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => onType(e.target.value)}
+          // Using Wispr: hands-free pauses while the box is in use, so Wispr's bubble gets the mic.
+          onFocus={() => micPref === "wispr" && setWisprActive(true)}
+          onBlur={() => setWisprActive(false)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -153,8 +230,8 @@ export function CaptureCard({
             }
           }}
           rows={3}
-          placeholder={t("ex1")}
-          className="w-full resize-none rounded-2xl border-2 border-line bg-background p-4 pr-10 text-xl text-ink-950 placeholder:text-muted/60 transition focus:border-iris-500 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-iris-500/15"
+          placeholder={micPref === "wispr" ? t("wisprPlaceholder") : t("ex1")}
+          className={`w-full resize-none rounded-2xl border-2 bg-background p-4 pr-10 text-xl text-ink-950 placeholder:text-muted/60 transition focus:border-iris-500 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-iris-500/15 ${micPref === "wispr" ? "border-iris-500/60" : "border-line"}`}
         />
         {text && (
           <button
@@ -184,7 +261,7 @@ export function CaptureCard({
       {onCommand && <VoiceSuggestions text={text} parties={parties} items={items} onCommand={onCommand} />}
 
       <div className="mt-3 flex items-center gap-3">
-        {speech.supported && (
+        {speech.supported && micPref !== "wispr" && (
           <Magnetic>
             <button
               type="button"

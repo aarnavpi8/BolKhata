@@ -60,6 +60,37 @@ We build hands-free: prompts are dictated with Wispr Flow.
   the words after "BolKhata" live until the pause, then the card / command follows. "BolKhata"
   alone no longer opens the speaking bubble (two things at once was messy): the banner stays up
   for 8 s saying "Say your entry or command" and acts on what follows; if nothing does, it goes away.
+- Done: Wispr Flow on the phone. The Wispr Flow Android app (2.8.x) is not a keyboard: it is an
+  accessibility service + floating bubble that types into the focused text box. The speak box now
+  treats a whole phrase arriving at once (≥ 8 chars with a space, i.e. dictation or paste, never
+  letter-by-letter typing) as spoken: 1.5 s after the last change it opens the entry card by itself
+  (`CaptureCard.tsx`, `DICTATION_*`). Setup on the phone: sign in to Wispr, allow its accessibility
+  service and "display over other apps"; turn hands-free mode off while using it (one mic at a time).
+  Other apps can't start Wispr's recording (its only intents are wispr-flow://open|auth|linkedin),
+  so a "Wispr" chip in the speak box (`lib/micPref.ts`, saved per phone) makes every mic press
+  (box mic, bottom-bar mic, speaking bubble) focus the speak box and say "Tap the Wispr bubble and
+  speak" instead of starting the phone's recognizer. Wispr's auto-edit can reword Hinglish into
+  English and flip meaning ("Sharma ji ne 500 diye" -> "Sharma ji was paid 500 by me"): set Wispr's
+  language to Hindi/English and its polish off.
+  Wispr mode (team feedback: a pointer was confusing, and an app can't open Wispr's bubble): the
+  speak box's own mic is hidden, the box reads "Tap here, then use the Wispr bubble to speak", and
+  the bottom-bar mic scrolls to it. UPI_WORDS know dictation spellings ("आप प्यू", "यू पी आई", "યુપીઆઈ").
+  Wispr is the default mic in the Android app (the shop phone has Wispr Flow); the website keeps
+  the browser mic by default (judges have no Wispr). A chip choice is saved and always wins.
+  Hands-free + Wispr: hands-free needs an always-on listener, which Wispr can't be (only a tap on
+  its bubble starts it), so hands-free keeps the phone recognizer for "BolKhata" and pauses while
+  the speak box is in use for Wispr (`setWisprActive`), resuming once Wispr's text is in.
+- Done: more languages for speaking. Mic chips for all 12 app languages + Urdu (Wispr Flow supports
+  100+, incl. Hindi, Hinglish, Urdu, Tamil, Bengali; on Android pick them in Wispr: Settings ->
+  Languages). The extractor reads Urdu script too, and knows entry words (sold / credit / paid /
+  goods came / expense / for home), cash and UPI in Gujarati, Punjabi, Bengali, Odia, Tamil, Telugu,
+  Kannada, Malayalam and Urdu (`backend/app/voice_words.json`) and 19 everyday items in those
+  languages (`itemwords.MORE_LANGUAGES`). Written by us: native-speaker check pending.
+- Done: reaching the server again. If the server can't be reached at start, the app no longer
+  falls back to "login off" (that opened a guest shop instead of the Google shop): it shows "Can't
+  reach the shop server. Trying again in Ns…" with "Try now", retrying every 2 s -> 15 s. Every
+  data load (`useApi`) also retries by itself on no-connection or 5xx (not on 4xx). Verified on the
+  phone: backend stopped -> retry screen; backend started -> the Google shop opened by itself.
 - Done: optional Google login via Firebase (D14). Off without keys.
 - Done: tests (pytest 238, Vitest 122) and GitHub Actions CI incl. a Docker Compose smoke test (D16).
 - Next: flow 1 (one-line entries), starting with the rule-based extractor (D2). "Aage" on the

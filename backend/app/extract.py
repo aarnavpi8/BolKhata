@@ -37,8 +37,14 @@ KEYWORDS: dict[str, list[str]] = {
                 "chuka diya", "paid", "payment", "bheje", "bheja", "ने दिए", "ने दिया", "जमा", "वापस", "दिले", "परत"],
     "sale": ["becha", "bechi", "bika", "biki", "bikri", "sale", "sold", "बेचा", "बिक्री", "विक्री", "विकले"],
 }
-UPI_WORDS = ["upi", "phonepe", "phone pe", "gpay", "google pay", "paytm", "online", "qr", "यूपीआई", "ऑनलाइन"]
-CASH_WORDS = ["cash", "nakad", "naqad", "nagad", "कैश", "नकद", "रोख"]
+UPI_WORDS = ["upi", "phonepe", "phone pe", "gpay", "google pay", "paytm", "online", "qr", "यूपीआई", "ऑनलाइन",
+             # How dictation apps (Wispr Flow, phone speech) spell "UPI" in Indian scripts and Roman.
+             "यू पी आई", "यूपी आई", "यूपीआइ", "आप प्यू", "यू.पी.आई", "u p i", "you pee eye",
+             "उपी", "यूपीआय", "યુપીઆઈ", "યુ પી આઈ", "फोनपे", "फ़ोनपे", "गूगल पे", "पेटीएम",
+             "ફોનપે", "ગૂગલ પે",
+             "ইউপিআই", "யுபிஐ", "యూపీఐ", "ಯುಪಿಐ", "യുപിഐ", "ਯੂਪੀਆਈ", "ୟୁପିଆଇ", "یو پی آئی"]
+CASH_WORDS = ["cash", "nakad", "naqad", "nagad", "कैश", "नकद", "रोख",
+              "રોકડ", "ਨਕਦ", "নগদ", "ନଗଦ", "ரொக்கம்", "நகது", "నగదు", "ನಗದು", "ക്യാഷ്", "റൊക്കം", "نقد", "کیش"]
 SUPPLIER_HINTS = ["distributor", "supplier", "wholesale", "agency", "dairy", "traders", "डिस्ट्रीब्यूटर"]
 UNIT_ALIASES = {
     "kilo": "kg", "kg": "kg", "kilogram": "kg", "किलो": "kg", "packet": "packet", "pkt": "packet",
@@ -60,7 +66,7 @@ WEEKDAYS = {
     "शुक्रवार": 4, "shanivar": 5, "saturday": 5, "शनिवार": 5, "ravivar": 6, "sunday": 6, "रविवार": 6,
 }
 
-TOKEN = re.compile(r"[\wऀ-෿.]+", re.UNICODE)  # all Indian scripts (Devanagari … Malayalam), with vowel signs
+TOKEN = re.compile(r"[\wऀ-෿؀-ۿ.]+", re.UNICODE)  # Indian scripts + Urdu, with vowel signs
 
 
 @dataclass

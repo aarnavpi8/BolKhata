@@ -53,6 +53,25 @@ export const pa: Locale = {
   micFailed: "ਮਾਈਕ ਨਹੀਂ ਚੱਲਿਆ",
   transcribing: "ਲਿਖ ਰਿਹਾ ਹਾਂ…",
   wisprFailed: "ਆਵਾਜ਼ ਨੂੰ ਲਿਖਤ ਵਿੱਚ ਨਹੀਂ ਬਦਲ ਸਕੇ। ਫਿਰ ਬੋਲੋ ਜਾਂ ਲਿਖੋ।",
+
+  wisprTapBubble: "Wispr ਬੱਬਲ ਦਬਾਓ ਅਤੇ ਬੋਲੋ",
+
+
+  wisprTapBox: "ਪਹਿਲਾਂ ਇੱਥੇ ਦਬਾਓ",
+
+
+
+  wisprPlaceholder: "ਇੱਥੇ ਦਬਾਓ, ਫਿਰ Wispr ਬੱਬਲ ਨਾਲ ਬੋਲੋ",
+
+
+
+
+  serverRetry: "ਦੁਕਾਨ ਦਾ ਸਰਵਰ ਨਹੀਂ ਮਿਲ ਰਿਹਾ। {s} ਸਕਿੰਟ ਵਿੱਚ ਫਿਰ ਕੋਸ਼ਿਸ਼…",
+
+
+
+
+  tryNow: "ਹੁਣੇ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
   wisprOn: "Wispr Flow ਆਵਾਜ਼",
   ex1: "ਸ਼ਰਮਾ ਜੀ ਨੇ 500 UPI ਨਾਲ ਦਿੱਤੇ",
   ex2: "ਰਮੇਸ਼ ਨੂੰ 2 ਕਿਲੋ ਖੰਡ ਉਧਾਰ, 15 ਤਰੀਕ ਤੱਕ",

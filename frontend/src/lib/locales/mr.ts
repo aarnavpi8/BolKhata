@@ -52,6 +52,25 @@ export const mr: Locale = {
   micFailed: "माइक चालला नाही",
   transcribing: "लिहित आहे…",
   wisprFailed: "आवाज मजकुरात बदलता आला नाही. पुन्हा बोला किंवा लिहा.",
+
+  wisprTapBubble: "Wispr बबल दाबा आणि बोला",
+
+
+  wisprTapBox: "आधी इथे दाबा",
+
+
+
+  wisprPlaceholder: "इथे दाबा, मग Wispr बबलने बोला",
+
+
+
+
+  serverRetry: "दुकानचा सर्व्हर मिळत नाही. {s} सेकंदात पुन्हा प्रयत्न…",
+
+
+
+
+  tryNow: "आत्ता प्रयत्न करा",
   wisprOn: "Wispr Flow आवाज",
   ex1: "शर्मा जींनी 500 UPI ने दिले",
   ex2: "रमेशला 2 किलो साखर उधार, 15 तारखेपर्यंत",

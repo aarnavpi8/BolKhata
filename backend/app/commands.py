@@ -84,7 +84,7 @@ KHATA_WORDS = [
     "ಖಾತೆ", "ಲೆಕ್ಕ ತೋರಿಸಿ", "ഖാത", "കണക്ക് കാണിക്കുക",
 ]
 
-INDIC = re.compile(r"[ऀ-෿]")
+INDIC = re.compile(r"[ऀ-෿؀-ۿ]")  # Indian scripts (Devanagari … Malayalam) + Urdu
 
 
 def _has(text: str, words: list[str]) -> bool:

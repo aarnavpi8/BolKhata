@@ -53,6 +53,25 @@ export const gu: Locale = {
   micFailed: "માઇક ચાલ્યું નહીં",
   transcribing: "લખી રહ્યો છું…",
   wisprFailed: "અવાજને લખાણમાં ફેરવી ન શક્યા. ફરી બોલો અથવા લખો.",
+
+  wisprTapBubble: "Wispr બબલ દબાવો અને બોલો",
+
+
+  wisprTapBox: "પહેલાં અહીં દબાવો",
+
+
+
+  wisprPlaceholder: "અહીં દબાવો, પછી Wispr બબલથી બોલો",
+
+
+
+
+  serverRetry: "દુકાનનું સર્વર મળતું નથી. {s} સેકન્ડમાં ફરી પ્રયાસ…",
+
+
+
+
+  tryNow: "હમણાં પ્રયાસ કરો",
   wisprOn: "Wispr Flow અવાજ",
   ex1: "શર્મા જીએ 500 UPI થી આપ્યા",
   ex2: "રમેશને 2 કિલો ખાંડ ઉધાર, 15 તારીખ સુધી",

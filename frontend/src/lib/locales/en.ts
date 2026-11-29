@@ -57,6 +57,25 @@ export const en = {
   micFailed: "The mic didn't work",
   transcribing: "Writing it down…",
   wisprFailed: "Couldn't turn the voice into text. Please try again or type.",
+
+  wisprTapBubble: "Tap the Wispr bubble and speak",
+
+
+  wisprTapBox: "Tap here first",
+
+
+
+  wisprPlaceholder: "Tap here, then use the Wispr bubble to speak",
+
+
+
+
+  serverRetry: "Can't reach the shop server. Trying again in {s}s…",
+
+
+
+
+  tryNow: "Try now",
   wisprOn: "Wispr Flow voice",
   ex1: "Sharma ji paid 500 by UPI",
   ex2: "Gave Ramesh 2 kg sugar on credit, till the 15th",
