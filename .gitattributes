@@ -2,5 +2,6 @@
 *.sh text eol=lf
 *.conf text eol=lf
 *.template text eol=lf
+*.tpl text eol=lf
 *.tf text eol=lf
 *.yml text eol=lf
