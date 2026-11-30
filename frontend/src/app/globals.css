@@ -11,7 +11,7 @@
   --surface: #fffdf8;
   --surface-2: #f3eee2;
   --line: #e8e0cf;
-  --muted: #6b7568;
+  --muted: #616b5e; /* was #6b7568: 4.15:1 on --surface-2, under the 4.5:1 that small text needs */
 
   /* Ink: deep green-black for text. */
   --ink-950: #1d2a22;
@@ -92,10 +92,10 @@
   outline-offset: 2px;
   border-radius: 12px;
 }
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: none; /* these show their own ring */
+/* Text boxes show their own ring. Dropdowns, checkboxes and file pickers don't, so they keep the outline. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus-visible,
+textarea:focus-visible {
+  outline: none;
 }
 
 /* Nothing may widen the page sideways (a long chip once pushed the phone app 18px off-screen). */

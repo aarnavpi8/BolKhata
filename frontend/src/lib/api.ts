@@ -24,7 +24,8 @@ export async function getJSON<T>(path: string): Promise<T> {
     throw Object.assign(new Error((e as Error).message || "Network error"), { status: 0 });
   }
   if (!res.ok) {
-    let detail = res.statusText;
+    // statusText is empty over HTTP/2: an empty message showed nothing and left a skeleton forever.
+    let detail = res.statusText || `Error ${res.status}`;
     try {
       const d = (await res.json()).detail;
       detail = typeof d === "string" ? d : (d?.detail ?? detail);
@@ -47,7 +48,7 @@ export async function postJSON<T>(path: string, body: unknown, method: "POST" | 
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    let detail = res.statusText;
+    let detail = res.statusText || `Error ${res.status}`;
     let extra: { code?: string; info?: unknown } = {};
     try {
       const j = await res.json();

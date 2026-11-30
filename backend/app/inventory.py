@@ -4,14 +4,14 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models
 from app.billscan import parse_bill
 from app.stockbook import record_move
 from app.db import get_db
-from app.deps import current_shop, iso
+from app.deps import MAX_ID, RowId, current_shop, iso, shop_for_write
 from app.spoilage import ShelfLife, shelf_life_of
 
 router = APIRouter(prefix="/api/items", tags=["inventory"])
@@ -100,13 +100,16 @@ def list_items(db: Session = Depends(get_db), shop: models.Shop = Depends(curren
 
 
 @router.post("", response_model=ItemOut, status_code=201)
-def add_item(body: NewItem, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)) -> ItemOut:
+def add_item(body: NewItem, db: Session = Depends(get_db), shop: models.Shop = Depends(shop_for_write)) -> ItemOut:
     name, variant = body.name.strip(), (body.variant or "").strip() or None
+    if not name or not body.unit.strip():
+        raise HTTPException(422, "Item ka naam batayiye")
     clash = db.scalar(
         select(models.Item.id).where(
             models.Item.shop_id == shop.id,
-            models.Item.name.ilike(name),
-            models.Item.variant.is_(None) if variant is None else models.Item.variant.ilike(variant),
+            # Compared as plain text: with LIKE, "%" or "_" in a name ("100% Atta") matched other items.
+            func.lower(models.Item.name) == name.lower(),
+            models.Item.variant.is_(None) if variant is None else func.lower(models.Item.variant) == variant.lower(),
         )
     )
     if clash is not None:
@@ -141,10 +144,10 @@ class ItemUpdate(BaseModel):
 
 @router.patch("/{item_id}", response_model=ItemOut)
 def update_item(
-    item_id: int,
+    item_id: RowId,
     body: ItemUpdate,
     db: Session = Depends(get_db),
-    shop: models.Shop = Depends(current_shop),
+    shop: models.Shop = Depends(shop_for_write),
 ) -> ItemOut:
     """Change an item's price or alert level (stock changes go through /stock, with history)."""
     item = _item(db, shop, item_id)
@@ -162,10 +165,10 @@ def update_item(
 
 @router.post("/{item_id}/stock", response_model=ItemOut)
 def change_stock(
-    item_id: int,
+    item_id: RowId,
     body: StockChange,
     db: Session = Depends(get_db),
-    shop: models.Shop = Depends(current_shop),
+    shop: models.Shop = Depends(shop_for_write),
 ) -> ItemOut:
     item = _item(db, shop, item_id)
     if body.reason == "count":
@@ -204,7 +207,7 @@ class ScanLineOut(BaseModel):
 
 
 class BatchLine(BaseModel):
-    item_id: int
+    item_id: int = Field(le=MAX_ID)
     qty: int = Field(gt=0, le=1_00_000)
     unit_cost: int | None = Field(default=None, ge=0, le=10_00_000)  # the bill's rate column
 
@@ -222,7 +225,7 @@ def scan_bill(body: ScanIn, db: Session = Depends(get_db), shop: models.Shop = D
 
 
 @router.post("/stock-batch", response_model=list[ItemOut])
-def stock_batch(body: BatchIn, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)) -> list[ItemOut]:
+def stock_batch(body: BatchIn, db: Session = Depends(get_db), shop: models.Shop = Depends(shop_for_write)) -> list[ItemOut]:
     """Add several items to stock in one go (a confirmed bill scan). All or nothing."""
     items = {i.id: i for i in db.scalars(select(models.Item).where(models.Item.shop_id == shop.id))}
     missing = [line.item_id for line in body.lines if line.item_id not in items]
@@ -242,7 +245,7 @@ def stock_batch(body: BatchIn, db: Session = Depends(get_db), shop: models.Shop 
 
 
 @router.get("/{item_id}/moves", response_model=list[MoveOut])
-def moves(item_id: int, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)) -> list[MoveOut]:
+def moves(item_id: RowId, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)) -> list[MoveOut]:
     _item(db, shop, item_id)
     rows = db.scalars(
         select(models.StockMove)

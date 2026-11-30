@@ -260,7 +260,7 @@ export function BillScanSheet({
               );
             })}
           </ul>
-          {error && <p className="mt-2 text-sm text-money-out">{error}</p>}
+          {error && <p role="alert" className="mt-2 text-sm text-money-out">{error}</p>}
           <div className="sticky bottom-0 -mx-5 mt-4 bg-gradient-to-t from-surface via-surface to-transparent px-5 pt-4">
             <button
               type="button"

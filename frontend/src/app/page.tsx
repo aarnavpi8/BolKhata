@@ -57,7 +57,9 @@ export default function Home() {
         <LoginScreen />
       </DesktopFrame>
     );
-  if (setup.error) return <Dashboard />; // backend unreachable: the dashboard shows the error
+  // Keyed by who is signed in: signing in from the account menu must open that account's shop,
+  // not keep the guest shop's name, khata and item ids on screen while saves go to the other one.
+  if (setup.error) return <Dashboard key={user?.uid ?? "guest"} />; // backend unreachable: the dashboard shows the error
   if (!setup.data) return <Loading />;
   if (!setup.data.has_shop)
     return (
@@ -65,5 +67,5 @@ export default function Home() {
         <SetupScreen onDone={() => setup.setData({ has_shop: true })} />
       </DesktopFrame>
     );
-  return <Dashboard />;
+  return <Dashboard key={user?.uid ?? "guest"} />;
 }

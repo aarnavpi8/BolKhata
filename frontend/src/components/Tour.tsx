@@ -52,7 +52,8 @@ export function Tour({ onClose }: { onClose: () => void }) {
 
   const measure = useCallback(() => {
     const el = document.getElementById(step.target);
-    if (!el) return setBox(null);
+    // Not on this screen (the bottom bar is hidden on desktop): no ring, the card is centred.
+    if (!el || !el.getClientRects().length) return setBox(null);
     const r = el.getBoundingClientRect();
     const pad = 8;
     setBox({ top: r.top - pad, left: r.left - pad, width: r.width + pad * 2, height: r.height + pad * 2 });

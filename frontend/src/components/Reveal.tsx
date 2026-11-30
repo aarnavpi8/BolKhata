@@ -33,7 +33,8 @@ export function Reveal({
         if (e.isIntersecting) setSeen(true);
         else if (e.boundingClientRect.top > (e.rootBounds?.bottom ?? window.innerHeight)) setSeen(false);
       },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.06 },
+      // threshold 0: a very tall section (a long khata) never shows 6% of itself at once.
+      { rootMargin: "0px 0px -8% 0px", threshold: 0 },
     );
     io.observe(el);
     return () => io.disconnect();

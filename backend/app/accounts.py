@@ -11,7 +11,7 @@ from app import inventory, ledger, models
 from app.stockplan import cost_flows
 from app.config import settings
 from app.db import get_db
-from app.deps import current_shop, iso
+from app.deps import current_shop, entries_of, iso, shop_for_write
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 
@@ -74,10 +74,6 @@ def _kinds(db: Session, shop_id: int) -> dict[int, str]:
     return {p.id: p.kind for p in db.scalars(select(models.Party).where(models.Party.shop_id == shop_id))}
 
 
-def _entries(db: Session, shop_id: int) -> list[models.Entry]:
-    return list(db.scalars(select(models.Entry).where(models.Entry.shop_id == shop_id)))
-
-
 @router.get("/accounts", response_model=Accounts)
 def accounts(
     days: int = Query(7, ge=1, le=90),
@@ -85,11 +81,10 @@ def accounts(
     shop: models.Shop = Depends(current_shop),
 ) -> Accounts:
     kinds = _kinds(db, shop.id)
-    entries = _entries(db, shop.id)
     today = datetime.now(settings.tz).date()
     window = [today - timedelta(days=i) for i in range(days - 1, -1, -1)]
-    totals = ledger.daily_totals(entries, window, settings.tz, kinds)
-    balances = ledger.party_balances(entries, kinds, today)
+    totals = ledger.daily_totals(entries_of(db, shop.id, since=window[0]), window, settings.tz, kinds)
+    balances = ledger.party_balances(entries_of(db, shop.id, with_party=True), kinds, today)
     items = list(db.scalars(select(models.Item).where(models.Item.shop_id == shop.id)))
 
     def total(attr: str) -> int:
@@ -125,7 +120,7 @@ def accounts(
 
 def _today_view(db: Session, shop: models.Shop) -> DayCloseView:
     today = datetime.now(settings.tz).date()
-    entries = _entries(db, shop.id)
+    entries = entries_of(db, shop.id, since=today)
     t = ledger.daily_totals(entries, [today], settings.tz, _kinds(db, shop.id))[0]
     cash = [
         e for e in ledger.active(entries)
@@ -162,7 +157,7 @@ def day_close_view(db: Session = Depends(get_db), shop: models.Shop = Depends(cu
 
 
 @router.post("/day-close", response_model=DayCloseOut, status_code=201)
-def close_day(body: DayCloseIn, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)) -> DayCloseOut:
+def close_day(body: DayCloseIn, db: Session = Depends(get_db), shop: models.Shop = Depends(shop_for_write)) -> DayCloseOut:
     """Saves the count. Counting again the same day adds a new row; the latest one counts."""
     view = _today_view(db, shop)
     row = models.DayClose(

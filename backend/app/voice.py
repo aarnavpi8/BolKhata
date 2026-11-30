@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models, speech
+from app.config import settings
 from app.db import get_db
 from app.deps import current_shop
 
@@ -16,7 +17,8 @@ router = APIRouter(prefix="/api", tags=["voice"])
 
 
 class TranscribeIn(BaseModel):
-    audio: str = Field(min_length=16, description="Base64 of 16 kHz mono WAV")
+    # 25 MB of audio is about 33.4 MB as base64; longer is refused before it is decoded.
+    audio: str = Field(min_length=16, max_length=35_000_000, description="Base64 of 16 kHz mono WAV")
     language: list[str] = Field(default_factory=list, max_length=4, description="ISO 639-1 codes, e.g. ['hi','en']")
 
 
@@ -42,6 +44,9 @@ def shop_dictionary(db: Session, shop_id: int, limit: int = 300) -> list[str]:
 
 @router.post("/transcribe", response_model=TranscribeOut)
 def transcribe(body: TranscribeIn, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)) -> TranscribeOut:
+    if not settings.wispr_configured:
+        # No key: say so before spending time decoding a recording nobody will transcribe.
+        raise HTTPException(503, "Wispr Flow key not set (WISPR_API_KEY).")
     try:
         raw = base64.b64decode(body.audio, validate=True)
     except (binascii.Error, ValueError):

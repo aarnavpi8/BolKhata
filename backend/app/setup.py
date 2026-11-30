@@ -5,6 +5,7 @@ Starter items get price 0 and no alert level: we don't guess prices. The shopkee
 them in the item sheet (PATCH /api/items/{id}) or through a bill scan.
 """
 
+import threading
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -18,6 +19,9 @@ from app.deps import current_owner, shop_of
 from app.seed import seed
 
 router = APIRouter(prefix="/api/setup", tags=["setup"])
+
+# One shop per account / browser: two first-run requests at once must not both create one.
+_setup_lock = threading.Lock()
 
 ShopKind = Literal["kirana", "sabzi", "medical", "other"]
 
@@ -113,17 +117,21 @@ def status(db: Session = Depends(get_db), owner: str | None = Depends(current_ow
 
 @router.post("", response_model=SetupOut, status_code=201)
 def setup(body: SetupIn, db: Session = Depends(get_db), owner: str | None = Depends(current_owner)) -> SetupOut:
-    if has_shop(db, owner):
-        raise HTTPException(409, "Your shop is already set up.")
-    return create_shop(db, body, owner)
+    if not body.name.strip():
+        raise HTTPException(422, "Dukaan ka naam batayiye")
+    with _setup_lock:
+        if has_shop(db, owner):
+            raise HTTPException(409, "Your shop is already set up.")
+        return create_shop(db, body, owner)
 
 
 @router.post("/demo", response_model=SetupOut, status_code=201)
 def demo(db: Session = Depends(get_db), owner: str | None = Depends(current_owner)) -> SetupOut:
     """Load the sample shop (for judges and first looks), as this account's / browser's own copy."""
-    if has_shop(db, owner):
-        raise HTTPException(409, "Your shop is already set up.")
-    shop = seed(db, owner)
+    with _setup_lock:
+        if has_shop(db, owner):
+            raise HTTPException(409, "Your shop is already set up.")
+        shop = seed(db, owner)
     n = len(list(db.scalars(select(models.Item.id).where(models.Item.shop_id == shop.id))))
     return SetupOut(id=shop.id, name=shop.name, kind=shop.kind, items=n)
 

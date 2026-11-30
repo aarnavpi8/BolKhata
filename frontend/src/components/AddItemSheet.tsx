@@ -170,7 +170,7 @@ export function AddItemSheet({
           </label>
         </div>
 
-        {error && <p className="text-sm text-money-out">{error}</p>}
+        {error && <p role="alert" className="text-sm text-money-out">{error}</p>}
         <button
           type="submit"
           disabled={!ready || busy}

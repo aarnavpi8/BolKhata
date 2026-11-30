@@ -8,6 +8,7 @@
 import { nativeSpeak, nativeStopSpeaking, nativeTtsAvailable } from "./native";
 
 let current = 0; // token of whatever is speaking now (0 = nothing)
+let lastToken = 0; // the last token handed out; never reused
 let onEndCurrent: (() => void) | null = null;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- held only so Chrome keeps it alive
 let utterance: SpeechSynthesisUtterance | null = null;
@@ -54,7 +55,9 @@ function finish(token: number) {
 export function readAloud(text: string, lang: string, onEnd?: () => void): number {
   if (!canSpeak()) return 0;
   stopSpeaking();
-  const token = ++current > 0 ? current : (current = 1);
+  // A new number every time: `current` goes back to 0 when speech ends, so counting from it
+  // gave every speech token 1, and a late "ended" from the previous one cut off the next.
+  const token = (current = ++lastToken);
   onEndCurrent = onEnd ?? null;
   const clean = text.replace(/[“”"]/g, "");
 

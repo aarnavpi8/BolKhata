@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app import inventory, ledger, models
 from app.db import get_db
-from app.deps import current_shop, iso
+from app.deps import MAX_ID, RowId, current_shop, iso, shop_for_write
 from app.extract import ShopContext, extract, today_in_shop
 from app.stockbook import record_move
 from app.schemas import EntryOut, ExtractedEntry
@@ -33,11 +33,11 @@ class ExtractIn(BaseModel):
 
 
 class EntryItemIn(BaseModel):
-    item_id: int | None = None
-    name: str = ""
+    item_id: int | None = Field(default=None, le=MAX_ID)
+    name: str = Field(default="", max_length=200)
     qty: float = Field(default=1, gt=0, le=100_000)
-    unit: str = "pc"
-    price: int | None = None
+    unit: str = Field(default="pc", max_length=30)
+    price: int | None = Field(default=None, ge=0, le=10_00_000)
     # The words heard for this line ("dal"): saved as the item's alias, so next time it's found directly.
     heard: str | None = Field(default=None, max_length=60)
     # Buying: what was paid per unit (feeds the item's average cost and profit).
@@ -49,10 +49,10 @@ class EntryItemIn(BaseModel):
 class EntryIn(BaseModel):
     type: SAVEABLE
     amount: int = Field(gt=0, le=1_00_00_000)
-    paid_now: int | None = Field(default=None, ge=0)
+    paid_now: int | None = Field(default=None, ge=0, le=1_00_00_000)
     mode: Literal["cash", "upi", "udhaar"] | None = None
     due_date: date | None = None
-    party_id: int | None = None
+    party_id: int | None = Field(default=None, le=MAX_ID)
     party_name: str | None = Field(default=None, max_length=120)
     party_kind: Literal["customer", "supplier"] = "customer"
     # The name as spoken, when the shopkeeper picked a different party: saved as an alias.
@@ -61,7 +61,7 @@ class EntryIn(BaseModel):
     raw_text: str = Field(default="", max_length=500)
     source: Literal["rules", "llm", "manual"] = "rules"
     edited: bool = False
-    confidence: dict[str, float] = Field(default_factory=dict)
+    confidence: dict[str, float] = Field(default_factory=dict, max_length=20)
     force: bool = False  # save even if it looks like a duplicate ("Dobara?" -> yes)
     # Save a sale even though the shelf shows less than was sold (the card asked "save anyway?").
     allow_short_stock: bool = False
@@ -227,7 +227,7 @@ def _check_total(db: Session, body: "EntryIn") -> None:
 
 
 @router.post("/entries", response_model=EntryOut, status_code=201)
-def save_entry(body: EntryIn, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)) -> EntryOut:
+def save_entry(body: EntryIn, db: Session = Depends(get_db), shop: models.Shop = Depends(shop_for_write)) -> EntryOut:
     if body.type in {"udhaar", "payment"} and body.party_id is None and not (body.party_name or "").strip():
         raise HTTPException(422, "Kiska hai? Naam batayiye.")
     if body.type == "sale":
@@ -311,7 +311,7 @@ def save_entry(body: EntryIn, db: Session = Depends(get_db), shop: models.Shop =
 
 
 @router.post("/entries/{entry_id}/undo", response_model=EntryOut, status_code=201)
-def undo_entry(entry_id: int, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)) -> EntryOut:
+def undo_entry(entry_id: RowId, db: Session = Depends(get_db), shop: models.Shop = Depends(shop_for_write)) -> EntryOut:
     """Cancel an entry with a reversal (D9). Totals and balances drop both; history keeps both."""
     original = db.get(models.Entry, entry_id)
     if original is None or original.shop_id != shop.id:
@@ -338,7 +338,7 @@ def undo_entry(entry_id: int, db: Session = Depends(get_db), shop: models.Shop =
 class SellIn(BaseModel):
     qty: int = Field(gt=0, le=100_000)
     mode: Literal["cash", "upi", "udhaar"] = "cash"
-    party_id: int | None = None  # who took it on credit (udhaar)
+    party_id: int | None = Field(default=None, le=MAX_ID)  # who took it on credit (udhaar)
 
 
 class SellOut(BaseModel):
@@ -348,7 +348,7 @@ class SellOut(BaseModel):
 
 @router.post("/items/{item_id}/sell", response_model=SellOut, status_code=201)
 def sell_from_stock(
-    item_id: int, body: SellIn, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)
+    item_id: RowId, body: SellIn, db: Session = Depends(get_db), shop: models.Shop = Depends(shop_for_write)
 ) -> SellOut:
     """Sold N of an item: one sale entry (money in) + the stock goes down, as a pair.
     Undoing the entry (POST /api/entries/{id}/undo) puts back both the money and the stock."""
@@ -363,6 +363,14 @@ def sell_from_stock(
                                   "detail": f"{item.name}: bechne ka daam pehle set kijiye"})
     if body.mode == "udhaar" and body.party_id is None:
         raise HTTPException(422, "Kiska udhaar? Naam batayiye.")
+    if body.mode == "udhaar":
+        # The person must be one of this shop's own customers: an id from another shop would
+        # show that shop's customer name here and leave the credit in nobody's khata.
+        party = db.get(models.Party, body.party_id)
+        if party is None or party.shop_id != shop.id or party.kind != "customer":
+            raise HTTPException(404, "Party nahi mila")
+    if item.price * body.qty > 1_00_00_000:
+        raise HTTPException(422, "Amount bahut bada hai. Quantity theek karein.")
     line = {"item_id": item.id, "name": item.name if not item.variant else f"{item.name} {item.variant}",
             "qty": body.qty, "unit": item.unit, "price": item.price}
     entry = None

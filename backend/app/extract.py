@@ -21,7 +21,7 @@ from app.models import Item, Party, Shop
 from app.commands import _has as has_words
 from app.commands import detect_command
 from app.itemwords import expanded_names
-from app.numbers import replace_number_words
+from app.numbers import _digits, replace_number_words
 from app.schemas import ExtractedEntry, ItemOption, LineItem, PartyOption, PartyRef
 
 MATCH_OK = 0.8
@@ -215,9 +215,8 @@ def guess_new_items(text: str, known_words: set[str]) -> list[tuple[str, float, 
         unit = UNIT_ALIASES.get(tokens[i + 1].lower())
         if unit is None:
             continue
-        try:
-            qty = float(tokens[i])
-        except ValueError:
+        qty = _quantity(tokens[i])
+        if qty is None:
             continue
         words: list[str] = []
         for w in tokens[i + 2 : i + 4]:
@@ -230,6 +229,12 @@ def guess_new_items(text: str, known_words: set[str]) -> list[tuple[str, float, 
         name = " ".join(words)
         out.append((name[:1].upper() + name[1:], qty, unit))
     return out
+
+
+def _quantity(token: str) -> float | None:
+    """A spoken quantity: plain digits within what a shop can hold (never "nan", "inf" or 1e40)."""
+    q = _digits(token)
+    return q if q is not None and 0 < q <= 100_000 else None
 
 
 def _bad_gram(words: list[str]) -> bool:
@@ -294,10 +299,7 @@ def match_items(
                     unit_word = tokens[j]
                     j -= 1
                 if j >= 0:
-                    try:
-                        qty = float(tokens[j])
-                    except ValueError:
-                        pass
+                    qty = _quantity(tokens[j]) or qty
                 if unit_word in ("dozen", "darjan", "दर्जन") and best.unit != "dozen":
                     qty *= 12
                 conf = round(score, 2)
@@ -387,6 +389,8 @@ def find_amounts(text: str) -> list[float]:
         after = t[m.end() : m.end() + 14].strip()
         if re.match(r"(tareekh|tarikh|tarik|तारीख|th\b|st\b|nd\b|rd\b)", after):
             continue
+        if len(m.group(1).split(".")[0]) > 9:
+            continue  # a run of digits longer than any amount of money (a phone number, noise)
         if re.match(r"(kilo|kg|kilogram|gram|g\b|litre|liter|ltr|packet|pkt|piece|pc|darjan|dozen|bottle|strip|box|tray|किलो|पैकेट|लीटर|दर्जन)", after):
             continue
         out.append(float(m.group(1)))
