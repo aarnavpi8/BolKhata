@@ -18,6 +18,12 @@ Cost: about US$35 a month (t3.medium on demand + disk + Elastic IP), less with a
 
 Needs Terraform ≥ 1.5 and the AWS CLI signed in (`aws login` or `aws configure`).
 
+- Signed in with `aws login`? Terraform can't read that session yet. Hand it short-lived keys
+  first: `eval "$(aws configure export-credentials --format env)"` (bash).
+- Account on the AWS **free plan**? Only free-tier types are allowed: put
+  `instance_type = "c7i-flex.large"` in `terraform.tfvars` (2 vCPU, 4 GB; git-ignored).
+- Git Bash on Windows rewrites `/galla/...` into a Windows path: `export MSYS_NO_PATHCONV=1`.
+
 ```bash
 cd deploy/aws
 terraform init

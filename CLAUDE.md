@@ -98,7 +98,13 @@ We build hands-free: prompts are dictated with Wispr Flow.
 - Done: in-app mic via Wispr Flow API when `WISPR_API_KEY` is set (D23); browser speech
   otherwise; native Android speech inside the app.
 - Done: GCP deploy (Terraform, Secret Manager keys) with nginx rate limits + certbot HTTPS (D21).
-  Written and validated, not applied yet.
+  Live (D8 A): https://34-100-198-156.sslip.io (project serverlessbench-515919, static IP).
+- Done: AWS deploy, the same app on one EC2 VM in Mumbai (`deploy/aws`, D21): Elastic IP,
+  80/443 only, SSM instead of SSH, keys in SSM Parameter Store `/galla/*`, reuses the GCP nginx
+  overlay. Live: https://3-6-26-12.sslip.io. The account is on the AWS free plan, so it runs a
+  `c7i-flex.large` (local `terraform.tfvars`). Terraform can't read an `aws login` session: run
+  `aws configure export-credentials --format env` first; in Git Bash set `MSYS_NO_PATHCONV=1`
+  or `/galla/...` names get rewritten.
 - Done: Android app shell with Capacitor around the same frontend (D22). Generated project in
   `frontend/android/`; not built here (no Android SDK on this machine).
 - Done: a sale must name what was sold: at least one stock item with a quantity (card asks
@@ -325,10 +331,10 @@ Wispr Flow is the primary input and needs no code: it types into the text box.
 - **Option A (recommended): browser speech synthesis** (`speechSynthesis`, Hindi voice). No key.
 - **Option B: TTS API** behind `speak()`, "key not set" without a key.
 
-### D8. Live link — `OPEN`
-Decide on 29 Nov once the core flow is solid.
-- **Option A: deploy** to a free host (e.g. Render, Railway, Fly). Needs the keyless path
-  (D2 A) to be useful to visitors.
+### D8. Live link — `BUILT: A`
+- **Option A (built): deploy.** Self-hosted on a GCP VM (https://34-100-198-156.sslip.io) and an
+  AWS EC2 VM (https://3-6-26-12.sslip.io), both from `main` via `deploy/gcp` / `deploy/aws`.
+  First idea was a free host (Render, Railway, Fly). Needs the keyless path (D2 A) to be useful.
 - **Option B: skip.** No penalty.
 
 ### D9. Round 1 ideas to keep — `RECOMMENDED` (data model `BUILT`)
@@ -639,7 +645,7 @@ Kept here so they aren't lost; mention as finale work in the deck.
 | Scope | Flows 1, 3, 4 (D1 A) | + inventory and bill scan (D18, D19); flow 3 built | Team request |
 | Users | Assumed app-literate | D20: tour, "?" help, read-aloud, colour key | Team request: first-time app users |
 | Speech-to-text | Indian STT API (Sarvam/Bhashini) | D23: Wispr Flow API, browser/native fallback | Hackathon partner; team request |
-| Hosting | Optional live link | D21/D22: GCP VM with nginx, Android app shell | Team request |
+| Hosting | Optional live link | D21/D22: GCP and AWS VMs with nginx (both live), Android app shell | Team request |
 | Sanity checks | "Ask which is right" on mismatches | Refuse anything that doesn't add up (total, stock, overpay) | Team request: no logical fallacies |
 | Colours | Green + warm white | Blue, then back to green (D17) | Team preferred the original green |
 | Net | Sales − purchases − expenses | Profit = sales + credit sales − COGS − wastage − expenses; UPI spending counted | Restocking looked like a loss; UPI out was dropped |
@@ -669,6 +675,7 @@ on macOS/Linux use `.venv/bin/`.
 - Frontend tests in watch mode: `cd frontend && npm run test:watch`
 - Android app: see `frontend/mobile/README.md` (`CAP_SERVER_URL=… npm run cap:sync`, then `npm run android:open`)
 - Deploy to GCP: see `deploy/gcp/README.md` (`terraform apply -var project_id=…`)
+- Deploy to AWS: see `deploy/aws/README.md` (`terraform apply`; redeploy = `terraform output -raw redeploy`)
 - Show the first-run screens again: in the browser console, `localStorage.removeItem("galla.lang")`
 
 ## Repo layout
