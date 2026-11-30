@@ -9,6 +9,29 @@ import { nativeSpeak, nativeStopSpeaking, nativeTtsAvailable } from "./native";
 
 let current = 0; // token of whatever is speaking now (0 = nothing)
 let onEndCurrent: (() => void) | null = null;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- held only so Chrome keeps it alive
+let utterance: SpeechSynthesisUtterance | null = null;
+
+// Some browsers fill the voice list only after "voiceschanged"; ask early so it's ready.
+if (typeof window !== "undefined" && "speechSynthesis" in window) {
+  try {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", () => window.speechSynthesis.getVoices());
+  } catch {
+    /* no voices: readAloud still tries with the language alone */
+  }
+}
+
+/** A voice for this exact language, then the same language anywhere ("hi_IN" counts too). */
+function pickVoice(synth: SpeechSynthesis, lang: string): SpeechSynthesisVoice | null {
+  const norm = (s: string) => s.replace("_", "-").toLowerCase();
+  const want = norm(lang);
+  const base = want.split("-")[0];
+  const voices = synth.getVoices?.() ?? [];
+  return (
+    voices.find((v) => norm(v.lang) === want) ?? voices.find((v) => norm(v.lang).split("-")[0] === base) ?? null
+  );
+}
 
 export function canSpeak(): boolean {
   if (typeof window === "undefined") return false;
@@ -18,6 +41,7 @@ export function canSpeak(): boolean {
 function finish(token: number) {
   if (token !== current) return;
   current = 0;
+  utterance = null;
   const cb = onEndCurrent;
   onEndCurrent = null;
   cb?.();
@@ -44,13 +68,21 @@ export function readAloud(text: string, lang: string, onEnd?: () => void): numbe
   const u = new SpeechSynthesisUtterance(clean);
   u.lang = lang;
   u.rate = 0.95;
-  // Prefer a voice for this exact language, then the same language anywhere.
-  const voices = synth.getVoices?.() ?? [];
-  const base = lang.split("-")[0];
-  u.voice = voices.find((v) => v.lang === lang) ?? voices.find((v) => v.lang.startsWith(base)) ?? null;
+  u.voice = pickVoice(synth, lang);
   u.onend = () => finish(token);
   u.onerror = () => finish(token);
-  synth.speak(u);
+  // Chrome lets an utterance be garbage-collected mid-speech (it goes silent, onend never
+  // fires): keep a reference until it is done.
+  utterance = u;
+  // Chrome drops a speak() that comes right after cancel(), and can be stuck "paused" after
+  // the tab was in the background. Resume, then speak on the next tick.
+  synth.resume?.();
+  window.setTimeout(() => {
+    if (token !== current) return; // stopped or replaced meanwhile
+    // The voice list loads late on first use: pick again now that it may be ready.
+    if (!u.voice) u.voice = pickVoice(synth, lang);
+    synth.speak(u);
+  }, 60);
   return token;
 }
 

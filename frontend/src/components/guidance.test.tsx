@@ -46,7 +46,7 @@ describe("HelpTip", () => {
     inLang("en", <HelpTip title="payable" body="helpPayable" />);
     await user.click(screen.getByRole("button", { name: /What is this/ }));
     await user.click(screen.getByRole("button", { name: /Listen/ }));
-    expect(speak).toHaveBeenCalledOnce();
+    await waitFor(() => expect(speak).toHaveBeenCalledOnce()); // speaks on the next tick (Chrome drops speak() right after cancel())
     const utterance = speak.mock.calls[0][0];
     expect(utterance.lang).toBe("en-IN");
     expect(utterance.text).toContain("Money you still have to give");
@@ -78,7 +78,7 @@ describe("read-aloud stops when you move on", () => {
     inLang("en", <HelpTip title="payable" body="helpPayable" />);
     await user.click(screen.getByRole("button", { name: /What is this/ }));
     await user.click(screen.getByRole("button", { name: /Listen/ }));
-    expect(speak).toHaveBeenCalledOnce();
+    await waitFor(() => expect(speak).toHaveBeenCalledOnce()); // speaks on the next tick (Chrome drops speak() right after cancel())
     cancel.mockClear();
     await user.click(screen.getByRole("button", { name: en.gotIt }));
     expect(cancel).toHaveBeenCalled();
@@ -89,7 +89,7 @@ describe("read-aloud stops when you move on", () => {
     const user = userEvent.setup();
     inLang("en", <Tour onClose={() => {}} />);
     await user.click(screen.getByRole("button", { name: /Listen/ }));
-    expect(speak).toHaveBeenCalledOnce();
+    await waitFor(() => expect(speak).toHaveBeenCalledOnce()); // speaks on the next tick (Chrome drops speak() right after cancel())
     cancel.mockClear();
     await user.click(screen.getByRole("button", { name: `${en.tourNext} →` }));
     expect(cancel).toHaveBeenCalled();
