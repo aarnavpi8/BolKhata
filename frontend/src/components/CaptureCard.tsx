@@ -231,7 +231,7 @@ export function CaptureCard({
           }}
           rows={3}
           placeholder={micPref === "wispr" ? t("wisprPlaceholder") : t("ex1")}
-          className={`w-full resize-none rounded-2xl border-2 bg-background p-4 pr-10 text-xl text-ink-950 placeholder:text-muted/60 transition focus:border-iris-500 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-iris-500/15 ${micPref === "wispr" ? "border-iris-500/60" : "border-line"}`}
+          className={`w-full resize-none rounded-2xl border-2 bg-background p-4 pr-10 text-xl text-ink-950 placeholder:text-muted transition focus:border-iris-500 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-iris-500/15 ${micPref === "wispr" ? "border-iris-500/60" : "border-line"}`}
         />
         {text && (
           <button
@@ -293,7 +293,7 @@ export function CaptureCard({
           </button>
         </Magnetic>
       </div>
-      {speech.error && <p className="mt-2 text-sm text-pending">{t(speech.error)}</p>}
+      {speech.error && <p role="status" className="mt-2 text-sm text-pending">{t(speech.error)}</p>}
       {speech.listening && <p className="mt-2 text-sm text-ink-700">{t("listening")}</p>}
       {speech.transcribing && (
         <p role="status" className="mt-2 flex items-center gap-2 text-sm text-ink-700">

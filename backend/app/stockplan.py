@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.db import get_db
-from app.deps import current_shop
+from app.deps import current_shop, shop_for_write
 from app.spoilage import expected_loss, needs_check
 
 router = APIRouter(prefix="/api/inventory", tags=["inventory"])
@@ -38,8 +38,12 @@ def _utc(dt: datetime) -> datetime:
 
 
 def _moves(db: Session, shop_id: int, since: datetime) -> list[models.StockMove]:
+    # Narrowed in the database (stored in UTC), then checked exactly: a shop's whole stock history
+    # was read on every accounts and stock screen.
     rows = db.scalars(
-        select(models.StockMove).where(models.StockMove.shop_id == shop_id).order_by(models.StockMove.id)
+        select(models.StockMove)
+        .where(models.StockMove.shop_id == shop_id, models.StockMove.created_at >= _utc(since).astimezone(timezone.utc))
+        .order_by(models.StockMove.id)
     ).all()
     return [m for m in rows if _utc(m.created_at) >= since]
 
@@ -315,7 +319,7 @@ class ApplyAlertsOut(BaseModel):
 
 @router.post("/apply-alerts", response_model=ApplyAlertsOut)
 def apply_alerts(
-    body: ApplyAlerts, db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)
+    body: ApplyAlerts, db: Session = Depends(get_db), shop: models.Shop = Depends(shop_for_write)
 ) -> ApplyAlertsOut:
     """Set each item's low-stock alert to its reorder point, so the alert fires in time to restock."""
     plan = build_insights(db, shop, body.days, body.lead_days, 50, 0.2)

@@ -65,7 +65,7 @@ export function KhataList({
           const overdueDays = p.overdue_since ? daysBetween(new Date(p.overdue_since), new Date()) : 0;
           const owes = p.balance > 0;
           return (
-            <li key={p.id} className="animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
+            <li key={p.id} className="animate-rise" style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}>
               <Spotlight
                 as="button"
                 type="button"

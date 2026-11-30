@@ -8,6 +8,7 @@ Every result is shown to the shopkeeper to confirm before stock changes.
 import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from functools import lru_cache
 
 from app.models import Item
 
@@ -20,7 +21,11 @@ SKIP = re.compile(
     r"thank|amount|balance|cash|upi|paid|discount|round|qty|rate|party|inv|wholesale|distributors?)\b",
     re.I,
 )
-NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+NUMBER = re.compile(r"\d{1,9}(?:[.,]\d{1,6})?")
+MAX_QTY = 100_000  # the most the stock screens accept
+MAX_LINES = 400  # a long bill has a few dozen lines; more than this is not a bill
+MAX_LINE_CHARS = 200
+NO_MATCH = 0.4  # below this no caller treats two names as related
 DOZEN = re.compile(r"(\d+(?:\.\d+)?)\s*(?:dozen|dzn|doz|darjan|दर्जन)", re.I)
 UNIT_QTY = re.compile(
     r"(\d+(?:\.\d+)?)\s*(?:x\b|pcs?\b|nos?\b|pkts?\b|packets?\b|kg\b|kgs\b|ltrs?\b|litres?\b|boxes\b|box\b|tray\b|पैकेट|किलो)",
@@ -35,16 +40,22 @@ def normalise(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+@lru_cache(maxsize=50_000)
 def similarity(a: str, b: str) -> float:
+    """0..1, how alike two names are. Remembered, and clearly different pairs are answered 0.0
+    from a cheap letter count: one sentence is compared with every item name many times over,
+    and the full comparison of each pair made a 500-character sentence take seconds."""
     if not a or not b:
         return 0.0
     if a == b:
         return 1.0
-    # Whole-string ratio, plus credit when one name sits inside the other ("parle g" in "parle g biscuit").
-    ratio = SequenceMatcher(None, a, b).ratio()
-    if len(b) >= 4 and b in a or len(a) >= 4 and a in b:
-        ratio = max(ratio, 0.9)
-    return ratio
+    # Credit when one name sits inside the other ("parle g" in "parle g biscuit").
+    inside = len(b) >= 4 and b in a or len(a) >= 4 and a in b
+    matcher = SequenceMatcher(None, a, b)
+    if not inside and (matcher.real_quick_ratio() < NO_MATCH or matcher.quick_ratio() < NO_MATCH):
+        return 0.0  # both are upper bounds of ratio(): the real answer can only be lower
+    ratio = matcher.ratio()
+    return max(ratio, 0.9) if inside else ratio
 
 
 def candidates(item: Item) -> list[str]:
@@ -82,9 +93,9 @@ def quantity(line: str) -> int:
     if (q := qty_rate_amount(line)) is not None:
         return q
     if m := DOZEN.search(line):
-        return max(1, round(float(m.group(1)) * 12))
+        return max(1, round(min(float(m.group(1)), MAX_QTY) * 12))
     if m := UNIT_QTY.search(line):
-        return max(1, round(float(m.group(1))))
+        return max(1, round(min(float(m.group(1)), MAX_QTY)))
     nums = [float(n.replace(",", "")) for n in NUMBER.findall(line)]
     if nums:
         return max(1, round(nums[0])) if nums[0] <= 1000 else 1
@@ -106,7 +117,8 @@ def match_line(text: str, items: list[Item]) -> tuple[Item | None, float, list[I
     if len(words) < 2:
         return None, 0.0, []
     scored = sorted(
-        ((max(similarity(words, c) for c in candidates(i)), i) for i in items),
+        # default: an item named only in digits or symbols ("555", "%") has no words to compare.
+        ((max((similarity(words, c) for c in candidates(i)), default=0.0), i) for i in items),
         key=lambda s: s[0],
         reverse=True,
     )
@@ -119,8 +131,8 @@ def match_line(text: str, items: list[Item]) -> tuple[Item | None, float, list[I
 
 def parse_bill(text: str, items: list[Item]) -> list[ScanLine]:
     out: list[ScanLine] = []
-    for raw in text.splitlines():
-        line = raw.strip()
+    for raw in text.splitlines()[:MAX_LINES]:
+        line = raw.strip()[:MAX_LINE_CHARS]
         if len(line) < 3 or SKIP.search(line) or not re.search(r"[^\W\d_]", line):
             continue
         item, score, alts = match_line(line, items)
@@ -128,7 +140,7 @@ def parse_bill(text: str, items: list[Item]) -> list[ScanLine]:
         # an item row: qty x rate = amount. Headers, addresses and footers are dropped.
         if item is None and qty_rate_amount(line) is None:
             continue
-        qty = quantity(line)
+        qty = min(quantity(line), MAX_QTY)
         out.append(
             ScanLine(
                 raw=line,

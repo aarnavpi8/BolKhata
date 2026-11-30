@@ -144,7 +144,7 @@ export function InventoryCard({
         aria-label={t("searchItems")}
         className="mt-3 min-h-12 w-full rounded-2xl border border-line bg-background px-4 text-base transition focus:border-iris-500 focus:outline-none focus:ring-4 focus:ring-iris-500/15"
       />
-      {error && <p className="mt-2 text-sm text-money-out">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-money-out">{error}</p>}
 
       {!items ? (
         <div className="mt-3 space-y-2">

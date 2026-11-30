@@ -120,12 +120,14 @@ export const FLOW_SIGN: Record<Flow, string> = { in: "+", out: "−", pending: "
 
 /** UPI payment link for the shop, with the amount filled in. */
 export function upiLink(vpa: string, shopName: string, amount: number): string {
-  return `upi://pay?pa=${vpa}&pn=${encodeURIComponent(shopName)}&am=${amount}&cu=INR`;
+  // The UPI ID is typed by the shopkeeper: a stray space, "&" or "#" must not break the link.
+  const pa = encodeURIComponent(vpa.trim()).replace(/%40/g, "@");
+  return `upi://pay?pa=${pa}&pn=${encodeURIComponent(shopName)}&am=${amount}&cu=INR`;
 }
 
 /** WhatsApp reminder draft. Opens WhatsApp; the shopkeeper reviews it and taps Send. */
 export function reminderLink(phone: string, message: string): string {
-  const digits = phone.replace(/\D/g, "");
+  const digits = phone.replace(/\D/g, "").replace(/^0+/, ""); // "098765 00002" is the same number
   const intl = digits.length === 10 ? `91${digits}` : digits;
   return `https://wa.me/${intl}?text=${encodeURIComponent(message)}`;
 }

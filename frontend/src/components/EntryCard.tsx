@@ -66,7 +66,8 @@ export function EntryCard({
       if (entry.type !== "purchase" || li.unit_cost) return li;
       const known = stock.find((s) => s.id === li.item_id)?.cost_price;
       const fromTotal = entry.items.length === 1 && entry.amount && li.qty ? Math.round(entry.amount / li.qty) : null;
-      return { ...li, unit_cost: known || fromTotal || null };
+      // The bill just spoken wins over the item's older cost ("40 packet doodh 1120" = ₹28 each).
+      return { ...li, unit_cost: fromTotal || known || null };
     }),
   );
   // Adding an item to stock from the card: a new one, or a spoken one we don't stock yet (its line index).
@@ -135,7 +136,12 @@ export function EntryCard({
   const missingPrices = priceGaps.length > 0;
   const itemsTotal = Math.round(lineTotal(lines));
   // Numbers must add up before Save: the amount equals the items' total (the server checks the same).
-  const totalMismatch = amountTouched && itemsTotal > 0 && Math.abs(itemsTotal - amountNum) >= 1 && !missingPrices;
+  // Only where the items are on the card (a payment or expense that mentions an item has no item
+  // box to fix), and with the server's own slack: a cost worked out from the bill (100 / 3) rounds.
+  const hasItemBox = type === "sale" || type === "udhaar" || type === "purchase";
+  const slack = Math.max(1, ...lines.map((li) => li.qty / 2));
+  const offBy = type === "purchase" ? Math.abs(lineTotal(lines) - amountNum) > slack : Math.abs(itemsTotal - amountNum) >= 1;
+  const totalMismatch = hasItemBox && amountTouched && itemsTotal > 0 && offBy && !missingPrices;
   const shortLines = takesStock ? lines.filter((li) => li.item_id !== null && onShelf(li) !== null && li.qty > (onShelf(li) ?? 0)) : [];
   const paidTooMuch = type === "purchase" && !!paidNow && Number(paidNow) > amountNum;
   // A payment settles what is owed: never more than the khata shows.
@@ -586,7 +592,7 @@ export function EntryCard({
         </label>
       )}
 
-      {error && <p className="mt-3 rounded-2xl bg-red-50 p-3 text-sm text-money-out">{error}</p>}
+      {error && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm text-money-out">{error}</p>}
 
       {problems.length > 0 && (
         <div role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm font-semibold text-money-out ring-1 ring-red-200">

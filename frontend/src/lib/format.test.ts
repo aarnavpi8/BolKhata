@@ -121,6 +121,19 @@ describe("reminderLink", () => {
     expect(link.startsWith("https://wa.me/919876500002?text=")).toBe(true);
   });
 
+  it("reads a number written with a leading 0 as the same number", () => {
+    expect(reminderLink("098765 00002", "hi").startsWith("https://wa.me/919876500002?")).toBe(true);
+  });
+
+  it("keeps a mistyped UPI ID from breaking the pay link", () => {
+    expect(upiLink(" shop&am=1@upi ", "Shop", 150)).toBe("upi://pay?pa=shop%26am%3D1@upi&pn=Shop&am=150&cu=INR");
+  });
+
+  it("puts a name with $ signs into the message as written", () => {
+    expect(tEn("reminderMsg", { name: "A$&B", shop: "$'Shop", x: "₹150", upi })).toContain("A$&B");
+    expect(tEn("reminderMsg", { name: "A", shop: "$'Shop", x: "₹150", upi })).toContain("$'Shop");
+  });
+
   it("includes the amount and a UPI link in the message", () => {
     const text = decodeURIComponent(link.split("text=")[1]);
     expect(text).toContain("Ramesh");

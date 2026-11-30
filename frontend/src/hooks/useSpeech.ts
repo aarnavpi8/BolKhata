@@ -114,6 +114,7 @@ export function useSpeech(onText: (text: string) => void, lang = "hi-IN", wispr 
     const Ctor = getCtor();
     if (!Ctor) return;
     let stopped = false;
+    let failed = false;
     let heard = "";
     let current = "";
     let r: Recognition;
@@ -134,6 +135,7 @@ export function useSpeech(onText: (text: string) => void, lang = "hi-IN", wispr 
       r.onerror = (e) => {
         if (e.error === "no-speech" || e.error === "aborted") return; // a pause: carry on
         stopped = true;
+        failed = true;
         setError(e.error === "not-allowed" ? "micDenied" : "micFailed");
       };
       r.onend = () => {
@@ -142,7 +144,9 @@ export function useSpeech(onText: (text: string) => void, lang = "hi-IN", wispr 
         if (stopped) {
           window.clearTimeout(cap);
           setListening(false);
-          if (!heard) setError("micNoSpeech");
+          // "end" always follows "error": keep "allow the mic" on screen, don't replace it
+          // with "didn't hear you" (hands-free also needs the real reason to stop retrying).
+          if (!heard && !failed) setError("micNoSpeech");
         } else session();
       };
       r.start();

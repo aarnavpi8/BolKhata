@@ -87,8 +87,7 @@ export function Dashboard() {
         go("hisaab");
         break;
       case "show_entries":
-        setTab("hisaab");
-        go("khata");
+        openEntries(); // go("khata") would switch the tab back to the people list
         break;
       case "change_language":
         setPicking(true);
@@ -136,9 +135,9 @@ export function Dashboard() {
   };
 
   const undo = async (saved: EntryOut) => {
+    setLastSaved(null); // the Undo button goes at once: a second tap must not send a second undo
     try {
       await postJSON(`/api/entries/${saved.id}/undo`, {});
-      setLastSaved(null);
       setToast(t("undone"));
       refreshAll();
     } catch (e) {
@@ -424,7 +423,7 @@ export function Dashboard() {
 
               {tab === "hisaab" &&
                 (entries.data ? (
-                  <EntryList entries={entries.data} />
+                  <EntryList entries={entries.data} parties={khata.data ?? []} />
                 ) : (
                   <div className="space-y-2">
                     {[0, 1, 2, 3].map((i) => (

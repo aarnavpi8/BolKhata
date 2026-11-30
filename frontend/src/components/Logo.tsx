@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /**
  * BolKhata logo. Meaning: a speech bubble (bol, "speak") that is also a khata page (the red
  * double margin rule of an Indian ledger book), with a voice wave that ends in a tick:
@@ -15,17 +17,20 @@ export function LogoMark({
   variant?: "tile" | "bare";
   className?: string;
 }) {
+  // One id per logo: with a shared id, a copy inside a hidden panel (the desktop sidebar on
+  // phones) comes first in the page and the visible logo's green tile is not painted.
+  const gradient = useId();
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} className={className} aria-hidden focusable="false">
       {variant === "tile" && (
         <>
           <defs>
-            <linearGradient id="bk-tile" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#3fa56b" />
               <stop offset="1" stopColor="#155238" />
             </linearGradient>
           </defs>
-          <rect width="64" height="64" rx="16" fill="url(#bk-tile)" />
+          <rect width="64" height="64" rx="16" fill={`url(#${gradient})`} />
         </>
       )}
       {/* Speech bubble = khata page */}

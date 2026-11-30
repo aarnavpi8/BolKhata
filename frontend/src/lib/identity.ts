@@ -36,12 +36,9 @@ export function deviceId(): string {
 
 export async function identityHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { "X-Galla-Device": deviceId() };
-  if (tokenSource) {
-    try {
-      headers.Authorization = `Bearer ${await tokenSource()}`;
-    } catch {
-      // Token refresh failed (offline): the server answers 401 and the user signs in again.
-    }
-  }
+  // Signed in: the request goes with the Google token or not at all. If the token can't be
+  // refreshed (offline), this throws and the caller shows / retries the error. Sending only the
+  // device id instead made the server answer with this browser's guest shop, and saves landed there.
+  if (tokenSource) headers.Authorization = `Bearer ${await tokenSource()}`;
   return headers;
 }

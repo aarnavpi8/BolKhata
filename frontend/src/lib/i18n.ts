@@ -74,7 +74,8 @@ export function translate(lang: Lang, key: StringKey, vars: Record<string, strin
   s = s.replace(/\S*\d\S*/g, (word) => (word.includes("@") ? word : word.replace(/\d/g, (d) => formatNumber(Number(d), lang))));
   for (const [k, v] of Object.entries(vars)) {
     // Numbers are shown in the language's own digits; text (names, dates, amounts) is used as is.
-    s = s.replaceAll(`{${k}}`, typeof v === "number" ? formatNumber(v, lang) : v);
+    // As a function: a plain string would read "$&" or "$'" in a shop or customer name as a pattern.
+    s = s.replaceAll(`{${k}}`, () => (typeof v === "number" ? formatNumber(v, lang) : v));
   }
   return s;
 }

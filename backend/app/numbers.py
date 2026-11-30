@@ -45,12 +45,14 @@ def _is_number_word(tok: str) -> bool:
     return t in UNITS or t in FRACTIONS or t in MODIFIERS or t in MULTIPLIERS or _digits(t) is not None
 
 
+PLAIN_NUMBER = re.compile(r"\d{1,12}(?:\.\d{1,6})?")
+
+
 def _digits(tok: str) -> float | None:
+    """Digits only. float() alone also reads "nan", "inf" and "1e999" as numbers, which are
+    ordinary words here ("nan" is bread) and crashed the rounding further on."""
     t = tok.translate(DEVANAGARI_DIGITS).replace(",", "")
-    try:
-        return float(t)
-    except ValueError:
-        return None
+    return float(t) if PLAIN_NUMBER.fullmatch(t) else None
 
 
 # Words after which an ambiguous "do" (2 / "give") is clearly the number.
@@ -111,7 +113,7 @@ def replace_number_words(text: str) -> str:
     text = re.sub(r"(?<=\d),(?=\d{2,3}\b)", "", text)
     text = re.sub(r"(?<=\d),(?=\d{2,3}\b)", "", text)
     # "2.5k" / "3k" -> thousands
-    text = re.sub(r"\b(\d+(?:\.\d+)?)\s*k\b", lambda m: _fmt(float(m.group(1)) * 1000), text, flags=re.I)
+    text = re.sub(r"\b(\d{1,9}(?:\.\d+)?)\s*k\b", lambda m: _fmt(float(m.group(1)) * 1000), text, flags=re.I)
 
     tokens = list(WORD.finditer(text))
     out: list[str] = []

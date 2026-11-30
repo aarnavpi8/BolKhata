@@ -190,7 +190,7 @@ export function StockSheet({
               key={s.value}
               type="button"
               aria-pressed={item.shelf_life === s.value}
-              onClick={() => void patchJSON<Item>(`/api/items/${item.id}`, { shelf_life: s.value }).then(onUpdated)}
+              onClick={() => void patchJSON<Item>(`/api/items/${item.id}`, { shelf_life: s.value }).then(onUpdated).catch((e) => setError((e as Error).message))}
               className={`min-h-10 rounded-full px-4 text-sm font-semibold transition ${
                 item.shelf_life === s.value ? "bg-brand-600 text-white" : "bg-surface-2 text-ink-900 hover:bg-iris-100"
               }`}
@@ -294,7 +294,7 @@ export function StockSheet({
           </button>
         ))}
       </div>
-      {error && <p className="mt-2 text-sm text-money-out">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-money-out">{error}</p>}
 
       <h3 className="mt-5 font-bold text-ink-950">{t("history")}</h3>
       {!moves ? (

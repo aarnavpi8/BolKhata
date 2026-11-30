@@ -158,6 +158,20 @@ We build hands-free: prompts are dictated with Wispr Flow.
   Credit given → customers, Cash out → close the day. Sticky bar and desktop sidebar "To collect"
   too. Khata lists the overdue and biggest balances first. A person's sheet has a settle-up box
   (received / paid, cash or UPI, capped at what is owed).
+- Done: hardening pass (30 Nov audit; tests now pytest 285, Vitest 145; `backend/tests/test_hardening.py`).
+  Selling from the stock screen on udhaar checks the customer is this shop's own (another shop's
+  party id used to return that shop's customer name). Changes to one shop run one at a time
+  (`deps.shop_for_write`), so two taps at once can't sell the same stock twice, undo one entry
+  twice or save a duplicate. Words Python reads as numbers ("nan", "inf", "1e999"), very long
+  digit runs, huge ids, an item named only in digits ("555") and non-text request bodies no longer
+  crash (were 500s). Request bodies are capped (512 KB; 36 MB for `/api/transcribe`), validation
+  errors don't echo the input, name matching is cached and a bill scan reads at most 400 lines
+  (a 20,000-character scan took 26 s, now under 1 s). Summary screens read only the days they show.
+  The `/api` proxy refuses `..` / encoded slashes (it reached `/docs`), drops per-connection headers
+  and sets `no-store`. Entry card: an expense or payment that mentions an item is no longer blocked
+  by an items total it can't show, and a bill that doesn't divide evenly (3 kg for ₹100) can be saved.
+  Found, not changed: Postgres healthcheck `-h 127.0.0.1`, pinned Python
+  versions, nginx body size for long recordings, touch targets under 44 px, a CSP.
 - Fixed: the stock list didn't refresh after a purchase or new item saved from the speak box (it
   kept its own copy; now it follows the dashboard's refresh key). The tour card could sit above
   the screen with its Skip button while the overlay blocked the page; it now stays on screen.

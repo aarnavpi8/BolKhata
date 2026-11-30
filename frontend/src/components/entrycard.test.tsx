@@ -238,3 +238,42 @@ describe("EntryCard: every transaction carries its prices", () => {
     expect(posted[0]).toMatchObject({ items: [{ item_id: 7, unit_cost: 40, sell_price: 48 }] });
   });
 });
+
+describe("EntryCard: the total check follows what is on the card", () => {
+  const DOODH = { id: 3, name: "Amul doodh", variant: null, unit: "packet", price: 28, cost_price: 26, stock: 40, low_stock_at: 5, low: false, value: 0 };
+  const ALOO = { id: 4, name: "Aloo", variant: null, unit: "kg", price: 40, cost_price: 30, stock: 5, low_stock_at: 0, low: false, value: 0 };
+
+  it("an expense that mentions an item is not blocked by a total it can't show", () => {
+    // "ghar ke liye 2 packet doodh, 100 rupaye": no item box on this card, so nothing to fix.
+    const entry: ExtractedEntry = {
+      ...PURCHASE, type: "owner_withdrawal", party: null, mode: "cash", amount: 100, raw_text: "ghar ke liye 2 packet doodh 100",
+      items: [{ name: "Amul doodh", item_id: 3, qty: 2, unit: "packet", price: 28, in_stock: 40 }],
+    };
+    render(<EntryCard entry={entry} parties={[]} stock={[DOODH] as never} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save karo ✓" })).toBeEnabled();
+  });
+
+  it("a bill that doesn't divide evenly can be saved at the real amount", () => {
+    // "3 kilo aloo 100 ka aaya": 33 x 3 = 99, and the server allows that rounding too.
+    const entry: ExtractedEntry = {
+      ...PURCHASE, mode: "cash", amount: 100, raw_text: "Gupta se 3 kilo aloo 100 ka aaya",
+      items: [{ name: "Aloo", item_id: 4, qty: 3, unit: "kg", price: 40, in_stock: 5 }],
+    };
+    render(<EntryCard entry={entry} parties={[]} stock={[ALOO] as never} onClose={() => {}} onSaved={() => {}} />);
+    // The bill just spoken (100 / 3), not the item's older cost of 30.
+    expect(screen.getByLabelText("Aloo: Kharid ka daam (₹)")).toHaveValue("33");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save karo ✓" })).toBeEnabled();
+  });
+
+  it("a sale whose items don't add up to the amount is still stopped", () => {
+    const entry: ExtractedEntry = {
+      ...PURCHASE, type: "sale", party: null, mode: "cash", amount: 100, raw_text: "2 packet doodh becha 100",
+      items: [{ name: "Amul doodh", item_id: 3, qty: 2, unit: "packet", price: 28, in_stock: 40 }],
+    };
+    render(<EntryCard entry={entry} parties={[]} stock={[DOODH] as never} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Items ka jod ₹56 hai");
+    expect(screen.getByRole("button", { name: "Save karo ✓" })).toBeDisabled();
+  });
+});

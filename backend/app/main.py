@@ -1,14 +1,16 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import accounts, entries_api, inventory, ledger, models, setup, stockplan, voice
 from app.config import settings
 from app.db import Base, SessionLocal, engine, get_db
-from app.deps import current_shop, iso
+from app.deps import MAX_ID, current_shop, entries_of, iso
 from app.migrate import add_missing_columns
 from app.schemas import AppConfig, EntryOut, FirebaseWebConfig, PartyBalance, ShopSummary, Summary
 from app.seed import seed_if_empty, seed_stock_if_missing
@@ -26,6 +28,54 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Galla API", lifespan=lifespan)
+
+# The biggest real request is a bill's OCR text (20,000 characters); only a voice recording
+# is larger (25 MB of audio as base64). Without a cap the API read whatever it was sent.
+MAX_BODY = 512 * 1024
+MAX_AUDIO_BODY = 36 * 1024 * 1024
+
+
+class BodyLimit:
+    """Refuse oversized request bodies with 413, by Content-Length and while reading."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        limit = MAX_AUDIO_BODY if scope["path"].rstrip("/") == "/api/transcribe" else MAX_BODY
+        declared = dict(scope["headers"]).get(b"content-length", b"")
+        if declared.isdigit() and int(declared) > limit:
+            response = JSONResponse({"detail": "Request too large."}, status_code=413)
+            return await response(scope, receive, send)
+        seen = 0
+
+        async def limited_receive():
+            # No (or a wrong) Content-Length: count while reading. The route turns this into a 413.
+            nonlocal seen
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body", b""))
+                if seen > limit:
+                    raise HTTPException(413, "Request too large.")
+            return message
+
+        await self.app(scope, limited_receive, send)
+
+
+app.add_middleware(BodyLimit)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 with what is wrong and where, but without echoing the input back: the default
+    reply repeated the whole body (megabytes for a large one) and crashed on bytes that
+    are not text."""
+    errors = [{"type": e.get("type"), "loc": list(e.get("loc", ())), "msg": e.get("msg")} for e in exc.errors()]
+    return JSONResponse({"detail": errors}, status_code=422)
+
+
 app.include_router(inventory.router)
 app.include_router(accounts.router)
 app.include_router(voice.router)
@@ -76,14 +126,10 @@ def _parties(db: Session, shop_id: int) -> list[models.Party]:
     return list(db.scalars(select(models.Party).where(models.Party.shop_id == shop_id).order_by(models.Party.id)))
 
 
-def _entries(db: Session, shop_id: int) -> list[models.Entry]:
-    return list(db.scalars(select(models.Entry).where(models.Entry.shop_id == shop_id)))
-
-
 @app.get("/api/entries", response_model=list[EntryOut])
 def entries(
     limit: int = Query(30, ge=1, le=200),
-    party_id: int | None = None,
+    party_id: int | None = Query(None, le=MAX_ID),
     db: Session = Depends(get_db),
     shop: models.Shop = Depends(current_shop),
 ) -> list[EntryOut]:
@@ -94,7 +140,9 @@ def entries(
         q = q.where(models.Entry.party_id == party_id)
     rows = list(db.scalars(q.order_by(models.Entry.created_at.desc(), models.Entry.id.desc()).limit(limit)))
     reversed_ids = set(
-        db.scalars(select(models.Entry.reverses_id).where(models.Entry.reverses_id.is_not(None)))
+        db.scalars(
+            select(models.Entry.reverses_id).where(models.Entry.shop_id == shop.id, models.Entry.reverses_id.is_not(None))
+        )
     )
     return [
         EntryOut(
@@ -119,7 +167,7 @@ def entries(
 def khata(db: Session = Depends(get_db), shop: models.Shop = Depends(current_shop)) -> list[PartyBalance]:
     parties = _parties(db, shop.id)
     today = datetime.now(settings.tz).date()
-    balances = ledger.party_balances(_entries(db, shop.id), {p.id: p.kind for p in parties}, today)
+    balances = ledger.party_balances(entries_of(db, shop.id, with_party=True), {p.id: p.kind for p in parties}, today)
     out = [
         PartyBalance(
             id=p.id,
@@ -146,10 +194,9 @@ def summary(
     kinds = {p.id: p.kind for p in parties}
     today = datetime.now(settings.tz).date()
     window = [today - timedelta(days=i) for i in range(days - 1, -1, -1)]
-    all_entries = _entries(db, shop.id)
-    totals = ledger.daily_totals(all_entries, window, settings.tz, kinds)
+    totals = ledger.daily_totals(entries_of(db, shop.id, since=window[0]), window, settings.tz, kinds)
     t = totals[-1]
-    balances = ledger.party_balances(all_entries, kinds, today)
+    balances = ledger.party_balances(entries_of(db, shop.id, with_party=True), kinds, today)
     customers = [b for pid, b in balances.items() if kinds[pid] == "customer"]
     return Summary(
         today=t.as_dict(),

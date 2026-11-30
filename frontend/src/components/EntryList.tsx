@@ -1,7 +1,7 @@
 "use client";
 
 import { entryMeta, FLOW_SIGN, FLOW_TEXT, formatINR, timeAgo } from "@/lib/format";
-import type { EntryOut } from "@/lib/types";
+import type { EntryOut, PartyBalance } from "@/lib/types";
 import { useLang } from "./language";
 
 const FLOW_BG = { in: "bg-iris-100", out: "bg-red-50", pending: "bg-amber-50" } as const;
@@ -48,15 +48,17 @@ export function EntryRow({
   );
 }
 
-export function EntryList({ entries }: { entries: EntryOut[] }) {
+export function EntryList({ entries, parties = [] }: { entries: EntryOut[]; parties?: PartyBalance[] }) {
   const { t } = useLang();
   if (entries.length === 0) {
     return <p className="p-6 text-center text-muted">{t("noEntries")}</p>;
   }
+  // A payment to a supplier is money out; without the kind every payment showed as "+ received".
+  const kinds = new Map(parties.map((p) => [p.id, p.kind]));
   return (
     <ul className="reveal-stagger divide-y divide-line/60">
       {entries.map((e, i) => (
-        <EntryRow key={e.id} entry={e} index={i} />
+        <EntryRow key={e.id} entry={e} index={i} partyKind={e.party_id ? kinds.get(e.party_id) : undefined} />
       ))}
     </ul>
   );

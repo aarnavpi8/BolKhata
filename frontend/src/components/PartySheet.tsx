@@ -127,7 +127,8 @@ export function PartySheet({
                   name: party.name,
                   shop: shop!.name,
                   x: formatINR(party.balance),
-                  upi: upiLink(shop!.vpa, shop!.name, party.balance),
+                  // UPI is optional at setup: no ID means no link, not "upi://pay?pa=&…".
+                  upi: shop!.vpa.trim() ? upiLink(shop!.vpa, shop!.name, party.balance) : "",
                 }),
               )}
               target="_blank"

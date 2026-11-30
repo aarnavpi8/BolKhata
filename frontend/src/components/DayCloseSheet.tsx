@@ -76,7 +76,7 @@ export function DayCloseSheet({ onClose, onSaved }: { onClose: () => void; onSav
               {t("save")}
             </button>
           </div>
-          {error && <p className="mt-2 text-sm text-money-out">{error}</p>}
+          {error && <p role="alert" className="mt-2 text-sm text-money-out">{error}</p>}
 
           {shown && (
             <div

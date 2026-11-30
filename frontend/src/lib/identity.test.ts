@@ -19,4 +19,11 @@ describe("identity headers", () => {
     setTokenSource(null);
     expect((await identityHeaders()).Authorization).toBeUndefined();
   });
+
+  it("signed in but the token can't be refreshed: fails, never falls back to the guest shop", async () => {
+    setTokenSource(async () => {
+      throw new Error("offline");
+    });
+    await expect(identityHeaders()).rejects.toThrow("offline");
+  });
 });
